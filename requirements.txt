@@ -1,0 +1,6 @@
+pandas>=2.0
+pytest>=8.0
+# Added in later steps:
+# ortools
+# streamlit
+# folium
