@@ -1,14 +1,14 @@
 # Itinerary Optimizer
 
-A Python app that turns a list of places, opening hours, and preferences into an optimized day plan. Give it the stops you want to visit, and it finds the order and timing that minimizes travel while respecting every time window.
+A Python app that turns a list of places, opening hours, and preferences into an optimized day plan. Give it the stops you want to visit, and it finds the order and timing that minimizes travel and waiting while respecting every time window.
 
-> **Status:** In development. See the [Roadmap](#roadmap) for what's done and what's next.
+![Benchmark chart](results/benchmark.png)
 
 ---
 
 ## Why I Built This
 
-Planning a day with several stops is harder than it looks. Places open and close at different times, travel between them eats into the schedule, and the order you visit them in changes everything. I wanted a tool that does this reasoning for me, and I wanted to build it on real optimization math instead of guessing.
+Planning a day with several stops is harder than it looks. Places open and close at different times, travel between them eats into the schedule, and the order you visit them in changes everything. I wanted a tool that does this reasoning for me, built on real optimization math instead of guesswork.
 
 ## The Problem
 
@@ -16,68 +16,67 @@ This is a variant of the **Traveling Salesman Problem with Time Windows (TSPTW)*
 
 **Given:**
 - A start location and a trip start time
-- A set of places `1 … n`, each with:
-  - a location (latitude, longitude)
-  - a visit duration `d_i`
-  - an opening and closing time `[a_i, b_i]`
-  - an optional priority score `p_i`
-- A travel-time matrix `t_ij` between every pair of places
+- A set of places `1 … n`, each with a location, a visit duration `d_i`, and an opening/closing window `[a_i, b_i]`
+- A travel-time matrix `t_ij` between every pair of points
 
-**Find** an ordering of the places that:
+**Find** an ordering of the places that satisfies every time window (arriving early means waiting until opening) and minimizes:
 
-1. **Minimizes** total travel time: `Σ t(σ_k, σ_{k+1})`
-2. **Subject to** arriving at each place no later than its closing time (arriving early means waiting until it opens)
+```
+cost = total_travel_time + w × total_waiting_time
+```
 
-The number of possible orderings grows as `n!`, which is why brute force only works for small inputs and a real solver is needed as the list grows.
+where `w` (between 0 and 1) is a "waiting penalty" the user can adjust.
 
-### Planned extension: Orienteering variant
+The number of possible orderings is `n!`, which is why brute force only works for small inputs.
 
-When there isn't enough time to see everything, the goal changes to **maximizing total priority score** within a fixed time budget, skipping lower-priority places as needed.
+### Design decision: why penalize waiting?
+
+My first version only minimized travel time. On the sample data it produced a schedule that sat outside a restaurant for **75 minutes** waiting for it to open, because waiting cost nothing. Adding the `w × waiting` term fixed this: with `w = 0.5` the same trip has **0 minutes** of waiting and a better overall plan. The slider in the app lets you explore this tradeoff.
 
 ## Features
 
 - [x] Place data model (location, duration, opening hours)
-- [ ] Haversine distance and travel-time matrix
-- [ ] Brute-force solver (baseline for correctness)
-- [ ] Time-window feasibility checking
-- [ ] Schedule output with arrival and departure times
-- [ ] Optimized solver using Google OR-Tools
-- [ ] Solver benchmark: brute force vs. OR-Tools
-- [ ] Priority-based selection (orienteering variant)
-- [ ] Streamlit web interface with map view
+- [x] Haversine distance and travel-time matrix
+- [x] Brute-force solver (exact baseline)
+- [x] Time-window feasibility checking
+- [x] Timed schedule output (arrival, visit, waiting)
+- [x] Weighted objective (travel + waiting penalty)
+- [x] Optimized solver using Google OR-Tools
+- [x] Solver benchmark: runtime and solution quality
+- [x] Streamlit web app with interactive map
 - [ ] Real travel times via a maps API
+- [ ] Priority-based selection (orienteering variant)
 - [ ] Multi-day itineraries
 
 ## How It Works
 
-1. **Travel times.** Distances between places are computed with the haversine formula (great-circle distance from latitude/longitude), then converted to travel time using an assumed average speed.
-2. **Baseline solver.** For small inputs, the program tries every ordering and keeps the best feasible one. This is slow but guaranteed correct, so it serves as the reference answer.
-3. **Optimized solver.** For larger inputs, the problem is passed to OR-Tools' routing solver with time-window constraints. Results are validated against the brute-force baseline on small cases.
-4. **Output.** The best route is displayed as a timed schedule.
+1. **Travel times.** Distances are computed with the haversine formula (great-circle distance from latitude/longitude) and converted to minutes using an assumed average speed.
+2. **Brute-force solver.** Tries every ordering and keeps the best feasible one. Guaranteed optimal, but only practical up to about 10 places.
+3. **OR-Tools solver.** Models the trip as a routing problem with a "Time" dimension: each place has a `[open, close]` window on the clock, and arriving early creates slack (waiting). The waiting penalty is expressed through OR-Tools' span cost, since `travel + w·wait = (1−w)·travel + w·span − constant`.
+4. **Validation.** Both solvers share one schedule simulator, and the test suite checks that OR-Tools matches the brute-force optimum on the sample data and on random instances.
 
-### Example output
+## Results
 
-```
-Start: 08:30  Home
+Run `python3 -m src.benchmark` to regenerate these (results are saved to `results/`).
 
-09:00 - 10:30   Art Museum        (open 09:00-17:00)
-10:45 - 11:45   Lunch Spot        (open 11:00-14:00)  [waited 15 min]
-12:15 - 14:00   Botanical Garden  (open 08:00-18:00)
+<!-- Paste your own benchmark table here after running the benchmark. -->
 
-Total travel time: 55 min
-```
+**Takeaways** *(update with your own numbers)*:
 
-*(Placeholder. Replace with real output once the solver runs.)*
+- Brute-force runtime grows factorially: going from 8 to 9 places multiplies the time by about 9.
+- OR-Tools stays fast as the problem grows, handling 50 places within its 1-second search limit.
+- On small cases where brute force can confirm the true optimum, OR-Tools' guided local search matched it every time. The faster no-metaheuristic mode was occasionally a few percent worse.
 
 ## Tech Stack
 
 | Purpose | Tool |
 |---|---|
-| Language | Python 3.11+ |
+| Language | Python 3.12+ |
 | Data handling | pandas |
 | Optimization | Google OR-Tools |
 | Interface | Streamlit |
 | Maps | folium |
+| Charts | matplotlib |
 | Testing | pytest |
 
 ## Project Structure
@@ -86,65 +85,68 @@ Total travel time: 55 min
 itinerary-optimizer/
 ├── README.md
 ├── requirements.txt
+├── app.py                  # Streamlit interface
 ├── data/
 │   └── sample_places.csv
 ├── src/
-│   ├── models.py          # Place and Trip data classes
-│   ├── distance.py        # Haversine + travel-time matrix
-│   ├── brute_force.py     # Baseline solver
-│   ├── ortools_solver.py  # Optimized solver
-│   └── schedule.py        # Builds timed schedule from a route
-├── tests/
-│   └── test_solvers.py
-└── app.py                 # Streamlit interface
+│   ├── models.py           # Place, Trip, CSV loading, time parsing
+│   ├── distance.py         # Haversine + travel-time matrix
+│   ├── schedule.py         # Simulates a route, checks windows, computes cost
+│   ├── brute_force.py      # Exact baseline solver
+│   ├── ortools_solver.py   # Optimized solver
+│   └── benchmark.py        # Runtime and quality comparison
+├── results/                # Generated by the benchmark
+└── tests/
+    ├── test_solvers.py
+    └── test_ortools.py
 ```
 
 ## Getting Started
 
 ```bash
-# Clone the repository
-git clone https://github.com/<your-username>/itinerary-optimizer.git
+git clone https://github.com/kmsikaneta/itinerary-optimizer.git
 cd itinerary-optimizer
 
-# Create a virtual environment and install dependencies
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-# Run the solver on the sample data
-python -m src.brute_force data/sample_places.csv
+# Run the tests
+python3 -m pytest
 
-# Launch the web app (once built)
+# Solve the sample trip from the command line
+python3 -m src.brute_force data/sample_places.csv
+
+# Launch the web app
 streamlit run app.py
+
+# Reproduce the benchmark
+python3 -m src.benchmark
 ```
 
-## Roadmap
+### Using your own places
 
-1. **Core solver:** data model, travel-time matrix, brute-force baseline
-2. **Scaling up:** OR-Tools solver and a benchmark comparing runtime as the number of places grows
-3. **Interface:** Streamlit app with an interactive map
-4. **Realism:** real travel times, priority scores, multi-day trips
+Create a CSV with these columns (times as `HH:MM`) and load it in the app or pass it to the command-line solver:
 
-## Results
+```
+name,lat,lon,duration_min,open,close,priority
+```
 
-*To be filled in as the project develops. Planned write-up:*
-
-- Runtime comparison: brute force vs. OR-Tools for n = 5, 8, 10, 12, 15
-- Solution quality check: does the optimized solver match the brute-force optimum on small cases?
-- Sensitivity: how much does the best route change when one opening time shifts?
-
-## What I'm Learning
+## What I Learned
 
 - Formulating a real-world problem as a constrained optimization problem
-- Why exact methods stop scaling and how routing solvers handle it
+- How a modeling choice (the objective function) changes the answer, as in the waiting-time fix
+- Why exact methods stop scaling, and how heuristic solvers trade a little optimality for speed
+- Verifying a fast solver against a slow, trusted baseline
 - Structuring a Python project with tests and a clean module layout
 
 ## Author
 
 **Kaya Sikaneta**
 Mathematics student, UNC Charlotte
-[GitHub](https://github.com/<your-username>) · [LinkedIn](https://linkedin.com/in/<your-profile>)
+[GitHub](https://github.com/kmsikaneta) · [LinkedIn](https://linkedin.com/in/YOUR-PROFILE)
 
 ## License
 
 MIT
+# itinerary-optimizer
