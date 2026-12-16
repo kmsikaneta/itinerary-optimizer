@@ -13,8 +13,14 @@ import pandas as pd
 
 def parse_time(text: str) -> int:
     """Convert 'HH:MM' to minutes since midnight."""
-    hours, minutes = text.strip().split(":")
-    return int(hours) * 60 + int(minutes)
+    try:
+        hours, minutes = text.strip().split(":")
+        hours, minutes = int(hours), int(minutes)
+    except ValueError:
+        raise ValueError(f"Invalid time '{text}': use HH:MM, like 09:30.") from None
+    if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+        raise ValueError(f"Invalid time '{text}': hours 0-23, minutes 0-59.")
+    return hours * 60 + minutes
 
 
 def format_time(minutes: float) -> str:

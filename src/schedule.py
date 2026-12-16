@@ -5,6 +5,10 @@ from dataclasses import dataclass
 
 from .models import Place, Trip, format_time
 
+# Objective = travel_time + WAIT_WEIGHT * wait_time.
+# 0 means waiting is free; 1 means waiting is as bad as driving.
+DEFAULT_WAIT_WEIGHT = 0.5
+
 
 @dataclass(frozen=True)
 class Stop:
@@ -65,6 +69,11 @@ def simulate(
         prev = idx + 1
 
     return Schedule(stops, total_travel, total_wait, time)
+
+
+def cost(schedule: Schedule, wait_weight: float = DEFAULT_WAIT_WEIGHT) -> float:
+    """The objective value both solvers minimize: travel + wait_weight * wait."""
+    return schedule.total_travel_min + wait_weight * schedule.total_wait_min
 
 
 def format_schedule(schedule: Schedule, trip: Trip) -> str:
