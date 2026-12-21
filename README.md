@@ -144,7 +144,6 @@ name,lat,lon,duration_min,open,close,priority
 
 **Kaya Sikaneta**
 Mathematics student, UNC Charlotte
-[GitHub](https://github.com/kmsikaneta) · [LinkedIn](https://linkedin.com/in/YOUR-PROFILE)
 
 ## License
 
