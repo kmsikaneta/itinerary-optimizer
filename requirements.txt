@@ -3,4 +3,5 @@ ortools>=9.15
 streamlit>=1.68
 folium>=0.17
 matplotlib>=3.8
+anthropic>=0.40
 pytest>=8.0

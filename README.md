@@ -149,4 +149,3 @@ Mathematics student, UNC Charlotte
 ## License
 
 MIT
-# itinerary-optimizer
